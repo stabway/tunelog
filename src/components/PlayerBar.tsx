@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { Preview } from "../api/preview";
+import { useEffect, useRef } from "react";
+import { usePlayerStore } from "../stores/playerStore";
 
 function formatTime(sec: number) {
   if (!isFinite(sec) || sec < 0) sec = 0;
@@ -19,17 +19,24 @@ const PauseIcon = () => (
   </svg>
 );
 
-export default function PreviewPlayer({ preview }: { preview: Preview }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const [duration, setDuration] = useState(30); // previews are ~30s; real value arrives with metadata
+export default function PlayerBar() {
+  const preview = usePlayerStore((s) => s.preview);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const current = usePlayerStore((s) => s.current);
+  const duration = usePlayerStore((s) => s.duration);
+  const setPlaying = usePlayerStore((s) => s.setPlaying);
+  const setProgress = usePlayerStore((s) => s.setProgress);
+  const resetProgress = usePlayerStore((s) => s.resetProgress);
 
-  // make sure sound never keeps playing after leaving the track page
+  const audioRef = useRef<HTMLAudioElement>(null);
+
   useEffect(() => {
     const el = audioRef.current;
-    return () => el?.pause();
-  }, []);
+    if (!el || !preview) return;
+    el.play().catch(() => setPlaying(false));
+  }, [preview, setPlaying]);
+
+  if (!preview) return null;
 
   const toggle = () => {
     const el = audioRef.current;
@@ -42,13 +49,13 @@ export default function PreviewPlayer({ preview }: { preview: Preview }) {
     const el = audioRef.current;
     if (!el) return;
     el.currentTime = value;
-    setCurrent(value);
+    setProgress(value);
   };
 
   const pct = duration ? Math.min(100, (current / duration) * 100) : 0;
 
   return (
-    <div className="preview-player">
+    <div className="player-bar">
       <audio
         ref={audioRef}
         src={preview.previewUrl}
@@ -56,12 +63,12 @@ export default function PreviewPlayer({ preview }: { preview: Preview }) {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => {
-          setPlaying(false);
-          setCurrent(0);
+          resetProgress();
+          usePlayerStore.setState({ preview: null });
         }}
-        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => setProgress(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => {
-          if (isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration);
+          if (isFinite(e.currentTarget.duration)) setProgress(e.currentTarget.currentTime, e.currentTarget.duration);
         }}
       />
 
@@ -76,9 +83,9 @@ export default function PreviewPlayer({ preview }: { preview: Preview }) {
         type="button"
         className="preview-play"
         onClick={toggle}
-        aria-label={playing ? "Pause preview" : "Play preview"}
+        aria-label={isPlaying ? "Pause preview" : "Play preview"}
       >
-        {playing ? <PauseIcon /> : <PlayIcon />}
+        {isPlaying ? <PauseIcon /> : <PlayIcon />}
       </button>
 
       <span className="preview-time">{formatTime(current)}</span>

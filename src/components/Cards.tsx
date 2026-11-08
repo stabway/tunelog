@@ -1,12 +1,17 @@
+import { useNavigate } from "react-router-dom";
+import { toAlbum, toArtist, toTrack } from "../lib/nav";
+import { useFavoritesStore } from "../stores/favoritesStore";
+import { usePlaylistsStore } from "../stores/playlistsStore";
 import type { Album, Artist, Track } from "../types";
 import SmartImage from "./SmartImage";
 
 const artistName = (a: string | { name?: string } | undefined) =>
   typeof a === "string" ? a : (a?.name ?? "Unknown");
 
-export function ArtistCard({ artist, rank, onClick }: { artist: Artist; rank?: number; onClick?: (name: string) => void }) {
+export function ArtistCard({ artist, rank }: { artist: Artist; rank?: number }) {
+  const navigate = useNavigate();
   return (
-    <div className="card" onClick={() => onClick?.(artist.name)}>
+    <div className="card" onClick={() => navigate(toArtist(artist.name))}>
       {rank && <span className="rank">{rank}</span>}
       <SmartImage
         src={artist.image?.find((i) => i.size === "large")?.["#text"] || artist.image?.[artist.image.length - 1]?.["#text"]}
@@ -21,10 +26,11 @@ export function ArtistCard({ artist, rank, onClick }: { artist: Artist; rank?: n
   );
 }
 
-export function AlbumCard({ album, onClick }: { album: Album; onClick?: (artist: string, album: string) => void }) {
+export function AlbumCard({ album }: { album: Album }) {
+  const navigate = useNavigate();
   const name = artistName(album.artist);
   return (
-    <div className="card" onClick={() => onClick?.(name, album.name)}>
+    <div className="card" onClick={() => name !== "Unknown" && navigate(toAlbum(name, album.name))}>
       <SmartImage
         src={album.image?.find((i) => i.size === "large")?.["#text"] ?? ""}
         alt={album.name}
@@ -37,37 +43,40 @@ export function AlbumCard({ album, onClick }: { album: Album; onClick?: (artist:
   );
 }
 
-interface TrackRowProps {
-  track: Track;
-  rank?: number;
-  onArtistClick?: (name: string) => void;
-  onTrackClick?: (track: { name: string; artist: string }) => void;
-  onAdd?: (track: { name: string; artist: string }) => void;
-}
-
-export function TrackRow({ track, rank, onArtistClick, onTrackClick, onAdd }: TrackRowProps) {
+export function TrackRow({ track, rank }: { track: Track; rank?: number }) {
+  const navigate = useNavigate();
+  const setPendingTrack = usePlaylistsStore((s) => s.setPendingTrack);
+  const toggleFav = useFavoritesStore((s) => s.toggle);
+  const isFav = useFavoritesStore((s) =>
+    s.tracks.some((t) => t.name === track.name && t.artist === artistName(track.artist))
+  );
   const name = artistName(track.artist);
   return (
     <div className="track-row">
       {rank && <span className="rank">{rank}</span>}
       <div className="track-info">
-        {onTrackClick ? (
-          <button className="track-name" onClick={() => onTrackClick({ name: track.name, artist: name })}>
-            {track.name}
-          </button>
-        ) : (
-          <strong>{track.name}</strong>
-        )}
-        <button className="link" onClick={() => onArtistClick?.(name)}>
+        <button className="track-name" onClick={() => navigate(toTrack(name, track.name))}>
+          {track.name}
+        </button>
+        <button className="link" onClick={() => navigate(toArtist(name))}>
           {name}
         </button>
       </div>
       {track.listeners && <span className="listeners">{Number(track.listeners).toLocaleString()}</span>}
-      {onAdd && (
-        <button className="add-btn" title="Add to playlist" onClick={() => onAdd({ name: track.name, artist: name })}>
-          +
-        </button>
-      )}
+      <button
+        className={isFav ? "fav-btn active" : "fav-btn"}
+        title={isFav ? "Remove from favorites" : "Add to favorites"}
+        onClick={() => toggleFav({ name: track.name, artist: name })}
+      >
+        ♥
+      </button>
+      <button
+        className="add-btn"
+        title="Add to playlist"
+        onClick={() => setPendingTrack({ name: track.name, artist: name })}
+      >
+        +
+      </button>
     </div>
   );
 }

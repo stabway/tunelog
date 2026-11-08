@@ -1,20 +1,14 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { getAlbumInfo, getSimilarTracks, getTrackInfo } from "../api/lastfm";
 import { getLyrics } from "../api/lyrics";
 import { getPreview, type Preview } from "../api/preview";
+import { toArtist } from "../lib/nav";
+import { useHistoryStore } from "../stores/historyStore";
+import { usePlayerStore } from "../stores/playerStore";
 import type { Track, TrackInfo } from "../types";
 import { TrackRow } from "./Cards";
-import PreviewPlayer from "./PreviewPlayer";
 import SmartImage from "./SmartImage";
-
-interface Props {
-  name: string;
-  artist: string;
-  onBack: () => void;
-  onArtistClick: (name: string) => void;
-  onTrackClick: (name: string, artist: string) => void;
-  onAddTrack: (track: { name: string; artist: string }) => void;
-}
 
 function formatDuration(ms: number) {
   if (!ms || !isFinite(ms)) return "";
@@ -22,7 +16,15 @@ function formatDuration(ms: number) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-export default function TrackDetail({ name, artist, onBack, onArtistClick, onTrackClick, onAddTrack }: Props) {
+export default function TrackDetail() {
+  const { artist = "", track: trackName = "" } = useParams();
+  const navigate = useNavigate();
+  const addHistory = useHistoryStore((s) => s.add);
+  const loadIntoPlayer = usePlayerStore((s) => s.load);
+  const playingThis = usePlayerStore(
+    (s) => !!s.preview && s.preview.artist === artist && s.preview.title === trackName
+  );
+
   const [info, setInfo] = useState<TrackInfo | null>(null);
   const [cover, setCover] = useState("");
   const [similar, setSimilar] = useState<Track[]>([]);
@@ -31,11 +33,10 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
 
-  // reset stale state when the track changes (adjust-during-render pattern)
-  const trackKey = `${artist}|||${name}`;
-  const [prevKey, setPrevKey] = useState(trackKey);
-  if (prevKey !== trackKey) {
-    setPrevKey(trackKey);
+  const paramKey = `${artist}|||${trackName}`;
+  const [prevKey, setPrevKey] = useState(paramKey);
+  if (prevKey !== paramKey) {
+    setPrevKey(paramKey);
     setInfo(null);
     setCover("");
     setSimilar([]);
@@ -47,20 +48,21 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
 
   useEffect(() => {
     let cancelled = false;
-    getPreview(artist, name).then((p) => {
+    getPreview(artist, trackName).then((p) => {
       if (!cancelled) setPreview(p);
     });
     return () => { cancelled = true; };
-  }, [artist, name]);
+  }, [artist, trackName]);
 
   useEffect(() => {
     let cancelled = false;
+    addHistory({ kind: "track", name: trackName, artist });
     (async () => {
       try {
         const [i, s, l] = await Promise.all([
-          getTrackInfo(artist, name),
-          getSimilarTracks(artist, name),
-          getLyrics(artist, name).catch(() => null),
+          getTrackInfo(artist, trackName),
+          getSimilarTracks(artist, trackName),
+          getLyrics(artist, trackName).catch(() => null),
         ]);
         if (cancelled) return;
         setInfo(i);
@@ -84,10 +86,10 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
       }
     })();
     return () => { cancelled = true; };
-  }, [artist, name]);
+  }, [artist, trackName, addHistory]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!info) return <p className="muted">Loading {name}…</p>;
+  if (!info) return <p className="muted">Loading {trackName}…</p>;
 
   const artistName = typeof info.artist === "string" ? info.artist : (info.artist?.name ?? artist);
   const albumName = typeof info.album === "string" ? info.album : info.album?.title;
@@ -96,12 +98,12 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
 
   return (
     <section>
-      <button className="link" onClick={onBack}>← Back</button>
+      <button className="link" onClick={() => navigate(-1)}>← Back</button>
       <div className="artist-head">
-        <SmartImage className="artist-img" src={cover} alt={name} />
+        <SmartImage className="artist-img" src={cover} alt={trackName} />
         <div>
           <h2>{info.name}</h2>
-          <button className="album-artist" onClick={() => onArtistClick(artistName)}>{artistName}</button>
+          <button className="album-artist" onClick={() => navigate(toArtist(artistName))}>{artistName}</button>
           {info.toptags?.tag && (
             <div className="tags">
               {info.toptags.tag.map((t) => <span key={t.name} className="tag">{t.name}</span>)}
@@ -119,7 +121,11 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
         </div>
       </div>
 
-      {preview && <PreviewPlayer key={preview.previewUrl} preview={preview} />}
+      {preview && (
+        <button className="listen-btn" onClick={() => loadIntoPlayer(preview)}>
+          ▶ {playingThis ? "Playing in the bottom player" : "Listen to preview"}
+        </button>
+      )}
 
       <h3>Lyrics</h3>
       {lyrics ? (
@@ -139,13 +145,7 @@ export default function TrackDetail({ name, artist, onBack, onArtistClick, onTra
       {similar.length ? (
         <div className="track-list">
           {similar.map((t, i) => (
-            <TrackRow
-              key={t.name + i}
-              track={t}
-              onArtistClick={onArtistClick}
-              onTrackClick={(tr) => onTrackClick(tr.name, tr.artist)}
-              onAdd={onAddTrack}
-            />
+            <TrackRow key={t.name + i} track={t} />
           ))}
         </div>
       ) : (

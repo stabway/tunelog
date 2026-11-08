@@ -1,19 +1,16 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { getArtistInfo, getArtistTopAlbums, getArtistTopTracks, getSimilarArtists } from "../api/lastfm";
+import { useHistoryStore } from "../stores/historyStore";
 import type { Album, Artist, ArtistInfo, Track } from "../types";
 import { AlbumCard, ArtistCard, TrackRow } from "./Cards";
 import SmartImage from "./SmartImage";
 
-interface Props {
-  name: string;
-  onBack: () => void;
-  onArtistClick: (name: string) => void;
-  onAlbumClick: (artist: string, album: string) => void;
-  onTrackClick: (name: string, artist: string) => void;
-  onAddTrack: (track: { name: string; artist: string }) => void;
-}
+export default function ArtistDetail() {
+  const { name = "" } = useParams();
+  const navigate = useNavigate();
+  const addHistory = useHistoryStore((s) => s.add);
 
-export default function ArtistDetail({ name, onBack, onArtistClick, onAlbumClick, onTrackClick, onAddTrack }: Props) {
   const [info, setInfo] = useState<ArtistInfo | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -29,6 +26,7 @@ export default function ArtistDetail({ name, onBack, onArtistClick, onAlbumClick
 
   useEffect(() => {
     let cancelled = false;
+    addHistory({ kind: "artist", name });
     Promise.all([
       getArtistInfo(name),
       getArtistTopAlbums(name),
@@ -44,7 +42,7 @@ export default function ArtistDetail({ name, onBack, onArtistClick, onAlbumClick
       })
       .catch((e) => !cancelled && setError(e.message));
     return () => { cancelled = true; };
-  }, [name]);
+  }, [name, addHistory]);
 
   if (error) return <p className="error">{error}</p>;
   if (!info) return <p className="muted">Loading {name}…</p>;
@@ -53,7 +51,7 @@ export default function ArtistDetail({ name, onBack, onArtistClick, onAlbumClick
 
   return (
     <section>
-      <button className="link" onClick={onBack}>← Back</button>
+      <button className="link" onClick={() => navigate(-1)}>← Back</button>
       <div className="artist-head">
         <SmartImage
           className="artist-img"
@@ -81,19 +79,19 @@ export default function ArtistDetail({ name, onBack, onArtistClick, onAlbumClick
       <h3>Top tracks</h3>
       <div className="track-list">
         {tracks.map((t) => (
-          <TrackRow key={t.name} track={t} onTrackClick={(tr) => onTrackClick(tr.name, tr.artist)} onAdd={onAddTrack} />
+          <TrackRow key={t.name} track={t} />
         ))}
       </div>
 
       <h3>Top albums</h3>
       <div className="grid">
-        {albums.map((a) => <AlbumCard key={a.name} album={a} onClick={onAlbumClick} />)}
+        {albums.map((a) => <AlbumCard key={a.name} album={a} />)}
       </div>
 
       <h3>Similar artists</h3>
       <div className="grid">
         {similar.map((a) => (
-          <ArtistCard key={a.name} artist={a} onClick={onArtistClick} />
+          <ArtistCard key={a.name} artist={a} />
         ))}
       </div>
     </section>

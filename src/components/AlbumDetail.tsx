@@ -1,28 +1,25 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { getAlbumInfo, getSimilarAlbums } from "../api/lastfm";
+import { toArtist } from "../lib/nav";
+import { useHistoryStore } from "../stores/historyStore";
 import type { Album, AlbumInfo, Track } from "../types";
 import { AlbumCard, TrackRow } from "./Cards";
 import SmartImage from "./SmartImage";
 
-interface Props {
-  artist: string;
-  album: string;
-  onBack: () => void;
-  onArtistClick: (name: string) => void;
-  onAlbumClick: (artist: string, album: string) => void;
-  onTrackClick: (name: string, artist: string) => void;
-  onAddTrack: (track: { name: string; artist: string }) => void;
-}
+export default function AlbumDetail() {
+  const { artist = "", album = "" } = useParams();
+  const navigate = useNavigate();
+  const addHistory = useHistoryStore((s) => s.add);
 
-export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAlbumClick, onTrackClick, onAddTrack }: Props) {
   const [info, setInfo] = useState<AlbumInfo | null>(null);
   const [similar, setSimilar] = useState<Album[]>([]);
   const [error, setError] = useState("");
 
-  // reset stale state when artist/album change (adjust-during-render pattern)
-  const [prevKey, setPrevKey] = useState(`${artist}|||${album}`);
-  if (prevKey !== `${artist}|||${album}`) {
-    setPrevKey(`${artist}|||${album}`);
+  const paramKey = `${artist}|||${album}`;
+  const [prevKey, setPrevKey] = useState(paramKey);
+  if (prevKey !== paramKey) {
+    setPrevKey(paramKey);
     setInfo(null);
     setSimilar([]);
     setError("");
@@ -30,6 +27,7 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
 
   useEffect(() => {
     let cancelled = false;
+    addHistory({ kind: "album", name: album, artist });
     Promise.all([getAlbumInfo(artist, album), getSimilarAlbums(artist, album)])
       .then(([i, s]) => {
         if (cancelled) return;
@@ -38,7 +36,7 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
       })
       .catch((e) => !cancelled && setError(e.message));
     return () => { cancelled = true; };
-  }, [artist, album]);
+  }, [artist, album, addHistory]);
 
   if (error) return <p className="error">{error}</p>;
   if (!info) return <p className="muted">Loading {album}…</p>;
@@ -50,7 +48,7 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
 
   return (
     <section>
-      <button className="link" onClick={onBack}>← Back</button>
+      <button className="link" onClick={() => navigate(-1)}>← Back</button>
       <div className="artist-head">
         <SmartImage
           className="artist-img"
@@ -60,7 +58,7 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
         />
         <div>
           <h2>{info.name}</h2>
-          <button className="album-artist" onClick={() => onArtistClick(artistName)}>{artistName}</button>
+          <button className="album-artist" onClick={() => navigate(toArtist(artistName))}>{artistName}</button>
           {info.tags?.tag && (
             <div className="tags">
               {info.tags.tag.map((t) => <span key={t.name} className="tag">{t.name}</span>)}
@@ -82,14 +80,7 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
       {tracks.length ? (
         <div className="track-list">
           {tracks.map((t, i) => (
-            <TrackRow
-              key={t.name + i}
-              track={{ ...t, artist: t.artist ?? artistName }}
-              rank={i + 1}
-              onArtistClick={onArtistClick}
-              onTrackClick={(tr) => onTrackClick(tr.name, tr.artist)}
-              onAdd={onAddTrack}
-            />
+            <TrackRow key={t.name + i} track={{ ...t, artist: t.artist ?? artistName }} rank={i + 1} />
           ))}
         </div>
       ) : (
@@ -99,10 +90,9 @@ export default function AlbumDetail({ artist, album, onBack, onArtistClick, onAl
       <h3>Similar albums</h3>
       {similar.length ? (
         <div className="grid">
-          {similar.map((a) => {
-            const aArtist = typeof a.artist === "string" ? a.artist : (a.artist?.name ?? "");
-            return <AlbumCard key={aArtist + a.name} album={a} onClick={onAlbumClick} />;
-          })}
+          {similar.map((a) => (
+            <AlbumCard key={(typeof a.artist === "string" ? a.artist : a.artist?.name ?? "") + a.name} album={a} />
+          ))}
         </div>
       ) : (
         <p className="muted">No similar albums found.</p>

@@ -1,7 +1,3 @@
-// Artist-photo fallbacks, extracted out of the SmartImage component
-// Deezer was removed: api.deezer.com rejects browser requests via CORS,
-// so that stage could never succeed and only wasted a request
-
 export const LFM_STAR_ID = "2a96cbd8b46e442fc41c2b86b821562f";
 export const LFM_STAR_IMG = `https://lastfm-img.freetls.fastly.net/i/u/174s/${LFM_STAR_ID}.png`;
 
@@ -38,6 +34,7 @@ function cached(stage: "tadb" | "wiki", artist: string, fn: (a: string) => Promi
   return cache.get(key)!;
 }
 
+/** tries TheAudioDB then Wikipedia; resolves to null when neither has a photo */
 export async function fetchArtistImage(artist: string): Promise<string | null> {
   return (
     (await cached("tadb", artist, fetchTadbThumb)) ??
