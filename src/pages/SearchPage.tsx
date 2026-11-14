@@ -18,11 +18,11 @@ export default function SearchPage() {
   return (
     <>
       {error && <p className="error">{error}</p>}
-      {loading && <p className="muted">Шукаю... {tab}…</p>}
+      {loading && <p className="muted">Searching... {tab}…</p>}
 
       {searched && !loading && !error && (
         <section>
-          <h2>Результати по “{query}”</h2>
+          <h2>Results for “{query}”</h2>
           {tab === "artist" && (
             <div className="grid">
               {results.artists.map((a) => (
@@ -47,7 +47,7 @@ export default function SearchPage() {
           {((tab === "artist" && !results.artists.length) ||
             (tab === "album" && !results.albums.length) ||
             (tab === "track" && !results.tracks.length)) && (
-            <p className="muted">Нічого не знайдено</p>
+            <p className="muted">Nothing found.</p>
           )}
         </section>
       )}

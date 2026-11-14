@@ -27,8 +27,8 @@ export default function App() {
           <button className="logo-btn" onClick={goHome} title="Back to home">TuneLog</button>
         </h1>
         <nav>
-          <NavLink to="/charts" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Каталог</NavLink>
-          <NavLink to="/playlists" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Плейлісти</NavLink>
+          <NavLink to="/charts" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Catalog</NavLink>
+          <NavLink to="/playlists" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Playlists</NavLink>
         </nav>
       </header>
 
