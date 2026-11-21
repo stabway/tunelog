@@ -4,10 +4,7 @@ import type { Playlist, PlaylistTrack } from "../types";
 
 interface PlaylistsState {
   playlists: Playlist[];
-  /** track waiting to be assigned to a playlist (set by the "+" button) */
-  pendingTrack: PlaylistTrack | null;
 
-  setPendingTrack: (t: PlaylistTrack | null) => void;
   createPlaylist: (name: string) => string;
   deletePlaylist: (id: string) => void;
   renamePlaylist: (id: string, name: string) => void;
@@ -21,9 +18,6 @@ export const usePlaylistsStore = create<PlaylistsState>()(
   persist(
     (set) => ({
       playlists: [],
-      pendingTrack: null,
-
-      setPendingTrack: (t) => set({ pendingTrack: t }),
 
       createPlaylist: (name) => {
         const id = crypto.randomUUID();

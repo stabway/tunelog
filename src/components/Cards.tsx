@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { toAlbum, toArtist, toTrack } from "../lib/nav";
+import { useAddToPlaylistStore } from "../stores/addToPlaylistStore";
 import { useFavoritesStore } from "../stores/favoritesStore";
-import { usePlaylistsStore } from "../stores/playlistsStore";
 import type { Album, Artist, Track } from "../types";
 import SmartImage from "./SmartImage";
 
@@ -45,7 +45,7 @@ export function AlbumCard({ album }: { album: Album }) {
 
 export function TrackRow({ track, rank }: { track: Track; rank?: number }) {
   const navigate = useNavigate();
-  const setPendingTrack = usePlaylistsStore((s) => s.setPendingTrack);
+  const openAddModal = useAddToPlaylistStore((s) => s.open);
   const toggleFav = useFavoritesStore((s) => s.toggle);
   const isFav = useFavoritesStore((s) =>
     s.tracks.some((t) => t.name === track.name && t.artist === artistName(track.artist))
@@ -73,7 +73,7 @@ export function TrackRow({ track, rank }: { track: Track; rank?: number }) {
       <button
         className="add-btn"
         title="Add to playlist"
-        onClick={() => setPendingTrack({ name: track.name, artist: name })}
+        onClick={() => openAddModal({ name: track.name, artist: name })}
       >
         +
       </button>

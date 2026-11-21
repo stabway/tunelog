@@ -5,11 +5,9 @@ import { usePlaylistsStore } from "../stores/playlistsStore";
 
 export default function PlaylistsPage() {
   const playlists = usePlaylistsStore((s) => s.playlists);
-  const pendingTrack = usePlaylistsStore((s) => s.pendingTrack);
-  const { createPlaylist, deletePlaylist, addTrack, setPendingTrack } = usePlaylistsStore.getState();
+  const { createPlaylist, deletePlaylist } = usePlaylistsStore.getState();
 
   const [name, setName] = useState("");
-  const [target, setTarget] = useState("");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -18,8 +16,6 @@ export default function PlaylistsPage() {
     setName("");
   };
 
-  const effectiveTarget = target || playlists[0]?.id || "";
-
   return (
     <section>
       <h2>Playlists</h2>
@@ -27,17 +23,6 @@ export default function PlaylistsPage() {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New playlist name…" />
         <button type="submit">Create</button>
       </form>
-
-      {pendingTrack && playlists.length > 0 && (
-        <div className="pending">
-          Add “{pendingTrack.name}” — {pendingTrack.artist} to:
-          <select value={effectiveTarget} onChange={(e) => setTarget(e.target.value)}>
-            {playlists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <button onClick={() => { addTrack(effectiveTarget, pendingTrack); setPendingTrack(null); }}>Add</button>
-          <button className="link" onClick={() => setPendingTrack(null)}>cancel</button>
-        </div>
-      )}
 
       {playlists.length === 0 && <p className="muted">No playlists yet — create one above.</p>}
 

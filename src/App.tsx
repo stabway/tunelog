@@ -1,10 +1,14 @@
 import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import AddToPlaylistModal from "./components/AddToPlaylistModal";
 import ArtistDetail from "./components/ArtistDetail";
 import AlbumDetail from "./components/AlbumDetail";
 import PlayerBar from "./components/PlayerBar";
 import SearchBar from "./components/SearchBar";
+import ToastViewport from "./components/Toast";
 import TrackDetail from "./components/TrackDetail";
 import TopCharts from "./components/TopCharts";
+import FavoritesPage from "./pages/FavoritesPage";
+import HistoryPage from "./pages/HistoryPage";
 import PlaylistPage from "./pages/PlaylistPage";
 import PlaylistsPage from "./pages/PlaylistsPage";
 import SearchPage from "./pages/SearchPage";
@@ -29,6 +33,8 @@ export default function App() {
         <nav>
           <NavLink to="/charts" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Catalog</NavLink>
           <NavLink to="/playlists" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Playlists</NavLink>
+          <NavLink to="/favorites" className={({ isActive }) => (isActive ? "tab active" : "tab")}>Favorites</NavLink>
+          <NavLink to="/history" className={({ isActive }) => (isActive ? "tab active" : "tab")}>History</NavLink>
         </nav>
       </header>
 
@@ -41,11 +47,17 @@ export default function App() {
         <Route path="/track/:artist/:track" element={<TrackDetail />} />
         <Route path="/playlists" element={<PlaylistsPage />} />
         <Route path="/playlists/:id" element={<PlaylistPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="*" element={<Navigate to="/charts" replace />} />
       </Routes>
 
       {/* mounted outside Routes: keeps playing across page transitions */}
       <PlayerBar />
+
+      {/* global UI layer (Phase 3): add-to-playlist modal + toasts */}
+      <AddToPlaylistModal />
+      <ToastViewport />
     </div>
   );
 }
