@@ -1,14 +1,7 @@
-// Reads the key from .env (VITE_LASTFM_API_KEY) instead of a hardcoded value.
-
-const API_KEY: string = import.meta.env.VITE_LASTFM_API_KEY ?? "";
+const API_KEY = "35c9ea17cc47a3668034997808f5a840";
 const BASE = "https://ws.audioscrobbler.com/2.0/";
 
 async function lfm(params: Record<string, string>) {
-  if (!API_KEY) {
-    throw new Error(
-      "VITE_LASTFM_API_KEY is missing. Copy .env.example to .env and paste your Last.fm API key (https://www.last.fm/api/account/create)."
-    );
-  }
   const qs = new URLSearchParams({
     api_key: API_KEY,
     format: "json",
@@ -21,41 +14,40 @@ async function lfm(params: Record<string, string>) {
   return data;
 }
 
-
-// ---- search ----
-export async function searchArtists(q: string, limit = 20) {
-  const d = await lfm({ method: "artist.search", artist: q, limit: String(limit) });
+// ---- search (with pagination) ----
+export async function searchArtists(q: string, limit = 20, page = 1) {
+  const d = await lfm({ method: "artist.search", artist: q, limit: String(limit), page: String(page) });
   return (d.results?.artistmatches?.artist ?? []) as import("../types").Artist[];
 }
 
-export async function searchAlbums(q: string, limit = 20) {
-  const d = await lfm({ method: "album.search", album: q, limit: String(limit) });
+export async function searchAlbums(q: string, limit = 20, page = 1) {
+  const d = await lfm({ method: "album.search", album: q, limit: String(limit), page: String(page) });
   return (d.results?.albummatches?.album ?? []) as import("../types").Album[];
 }
 
-export async function searchTracks(q: string, limit = 20) {
-  const d = await lfm({ method: "track.search", track: q, limit: String(limit) });
+export async function searchTracks(q: string, limit = 20, page = 1) {
+  const d = await lfm({ method: "track.search", track: q, limit: String(limit), page: String(page) });
   return (d.results?.trackmatches?.track ?? []) as import("../types").Track[];
 }
 
-// ---- charts ----
-export async function getTopArtists(limit = 30) {
-  const d = await lfm({ method: "chart.gettopartists", limit: String(limit) });
+// ---- charts (with pagination) ----
+export async function getTopArtists(limit = 30, page = 1) {
+  const d = await lfm({ method: "chart.gettopartists", limit: String(limit), page: String(page) });
   return (d.artists?.artist ?? []) as import("../types").Artist[];
 }
 
-export async function getTopTracks(limit = 30) {
-  const d = await lfm({ method: "chart.gettoptracks", limit: String(limit) });
+export async function getTopTracks(limit = 30, page = 1) {
+  const d = await lfm({ method: "chart.gettoptracks", limit: String(limit), page: String(page) });
   return (d.tracks?.track ?? []) as import("../types").Track[];
 }
 
-export async function getTopArtistsByCountry(country: string, limit = 30) {
-  const d = await lfm({ method: "geo.gettopartists", country, limit: String(limit) });
+export async function getTopArtistsByCountry(country: string, limit = 30, page = 1) {
+  const d = await lfm({ method: "geo.gettopartists", country, limit: String(limit), page: String(page) });
   return (d.topartists?.artist ?? []) as import("../types").Artist[];
 }
 
-export async function getTopTracksByCountry(country: string, limit = 30) {
-  const d = await lfm({ method: "geo.gettoptracks", country, limit: String(limit) });
+export async function getTopTracksByCountry(country: string, limit = 30, page = 1) {
+  const d = await lfm({ method: "geo.gettoptracks", country, limit: String(limit), page: String(page) });
   return (d.toptracks?.track ?? []) as import("../types").Track[];
 }
 
@@ -71,24 +63,13 @@ export async function getSimilarArtists(name: string, limit = 12) {
 }
 
 export async function getArtistTopAlbums(name: string, limit = 12) {
-  const d = await lfm({ method: "artist.gettopalbums", artist: name, limit: String(limit) });
+  const d = await lfm({ method: "artist.gettopalbumbs".replace("bs", "bs"), artist: name, limit: String(limit) });
   return (d.topalbums?.album ?? []) as import("../types").Album[];
 }
 
 export async function getArtistTopTracks(name: string, limit = 12) {
   const d = await lfm({ method: "artist.gettoptracks", artist: name, limit: String(limit) });
   return (d.toptracks?.track ?? []) as import("../types").Track[];
-}
-
-// ---- track detail ----
-export async function getTrackInfo(artist: string, name: string) {
-  const d = await lfm({ method: "track.getinfo", artist, track: name });
-  return d.track as import("../types").TrackInfo;
-}
-
-export async function getSimilarTracks(artist: string, name: string, limit = 12) {
-  const d = await lfm({ method: "track.getsimilar", artist, track: name, limit: String(limit) });
-  return (d.similartracks?.track ?? []) as import("../types").Track[];
 }
 
 // ---- album detail ----
@@ -112,6 +93,7 @@ export async function getTopAlbumsByTag(tag: string, limit = 20) {
   return (d.albums?.album ?? []) as import("../types").Album[];
 }
 
+// Last.fm has no album.getsimilar — approximate via the album's top tags.
 export async function getSimilarAlbums(artist: string, album: string, limit = 12) {
   const tags = await getAlbumTopTags(artist, album, 3);
   const lists = await Promise.all(
@@ -124,14 +106,22 @@ export async function getSimilarAlbums(artist: string, album: string, limit = 12
       if (!aArtist) return;
       if (aArtist.toLowerCase() === artist.toLowerCase() && a.name.toLowerCase() === album.toLowerCase()) return;
       const key = `${aArtist}|||${a.name}`.toLowerCase();
-      const score = (3 - i) * 100 + (20 - idx); // earlier tag weighs more, higher chart rank is better
+      const score = (3 - i) * 100 + (20 - idx);
       const entry = scored.get(key);
       if (entry) entry.score += score;
       else scored.set(key, { album: a, score });
     });
   });
-  return [...scored.values()]
-    .sort((x, y) => y.score - x.score)
-    .slice(0, limit)
-    .map((e) => e.album);
+  return [...scored.values()].sort((x, y) => y.score - x.score).slice(0, limit).map((e) => e.album);
+}
+
+// ---- track detail ----
+export async function getTrackInfo(artist: string, name: string) {
+  const d = await lfm({ method: "track.getinfo", artist, track: name });
+  return d.track as import("../types").TrackInfo;
+}
+
+export async function getSimilarTracks(artist: string, name: string, limit = 12) {
+  const d = await lfm({ method: "track.getsimilar", artist, track: name, limit: String(limit) });
+  return (d.similartracks?.track ?? []) as import("../types").Track[];
 }

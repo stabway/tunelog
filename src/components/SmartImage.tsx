@@ -1,7 +1,49 @@
 import { useEffect, useState } from "react";
-import { fetchArtistImage, isLfmPlaceholder, LFM_STAR_IMG } from "../api/images";
 
-type Stage = "lfm" | "fallback" | "none";
+// Last.fm deliberately returns a generic white-star placeholder for every artist.
+const STAR_ID = "2a96cbd8b46e442fc41c2b86b821562f";
+const STAR_IMG = `https://lastfm-img.freetls.fastly.net/i/u/174s/${STAR_ID}.png`;
+
+function isLfmPlaceholder(src?: string): boolean {
+  if (!src) return true;
+  return src.includes(STAR_ID);
+}
+
+async function fetchTadbThumb(artist: string): Promise<string | null> {
+  const res = await fetch(`https://www.theaudiodb.com/api/v1/json/123/search.php?s=${encodeURIComponent(artist)}`);
+  const data = await res.json();
+  return data?.artists?.[0]?.strArtistThumb ?? null;
+}
+
+async function fetchWikiImage(artist: string): Promise<string | null> {
+  const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(artist)}`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data?.originalimage?.source ?? data?.thumbnail?.source ?? null;
+}
+
+type Stage = "lfm" | "tadb" | "wiki" | "none";
+
+const FALLBACKS: Partial<Record<Stage, (a: string) => Promise<string | null>>> = {
+  tadb: fetchTadbThumb,
+  wiki: fetchWikiImage,
+};
+
+function nextStage(s: Stage): Stage {
+  if (s === "lfm") return "tadb";
+  if (s === "tadb") return "wiki";
+  return "none";
+}
+
+const fallbackCache = new Map<string, Promise<string | null>>();
+
+function fetchFallback(stage: Stage, artist: string): Promise<string | null> {
+  const key = `${stage}:${artist.toLowerCase()}`;
+  if (!fallbackCache.has(key)) {
+    fallbackCache.set(key, FALLBACKS[stage]!(artist).catch(() => null));
+  }
+  return fallbackCache.get(key)!;
+}
 
 interface Props {
   src?: string;
@@ -10,41 +52,32 @@ interface Props {
   className?: string;
 }
 
-function startStage(src?: string, artist?: string): Stage {
-  return !isLfmPlaceholder(src) ? "lfm" : artist ? "fallback" : "none";
-}
-
 export default function SmartImage({ src, artist, alt, className }: Props) {
+  const [stage, setStage] = useState<Stage>(
+    !isLfmPlaceholder(src) ? "lfm" : artist ? "tadb" : "none"
+  );
   const [url, setUrl] = useState("");
-  const [stage, setStage] = useState<Stage>(startStage(src, artist));
-
-  // reset the fallback chain when src/artist change (adjust-during-render pattern —
-  // avoids calling setState synchronously inside the effect below)
-  const propKey = `${src ?? ""}|${artist ?? ""}`;
-  const [prevKey, setPrevKey] = useState(propKey);
-  if (prevKey !== propKey) {
-    setPrevKey(propKey);
-    setUrl("");
-    setStage(startStage(src, artist));
-  }
 
   useEffect(() => {
-    if (stage !== "fallback" || !artist) return;
+    setUrl("");
+    setStage(!isLfmPlaceholder(src) ? "lfm" : artist ? "tadb" : "none");
+  }, [src, artist]);
+
+  useEffect(() => {
+    if (stage === "lfm" || stage === "none" || !artist) return;
     let cancelled = false;
-    fetchArtistImage(artist).then((u) => {
+    fetchFallback(stage, artist).then((u) => {
       if (cancelled) return;
       if (u) setUrl(u);
-      else setStage("none");
+      else setStage((s) => nextStage(s));
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [stage, artist]);
 
   const current = stage === "lfm" ? src : url;
 
   if (!current) {
-    return <img className={className} src={LFM_STAR_IMG} alt={alt} loading="lazy" />;
+    return <img className={className} src={STAR_IMG} alt={alt} loading="lazy" />;
   }
 
   return (
@@ -53,7 +86,7 @@ export default function SmartImage({ src, artist, alt, className }: Props) {
       src={current}
       alt={alt}
       loading="lazy"
-      onError={() => setStage((s) => (s === "lfm" ? "fallback" : "none"))}
+      onError={() => setStage((s) => nextStage(s))}
     />
   );
 }
