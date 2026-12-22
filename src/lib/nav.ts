@@ -9,3 +9,5 @@ export const toTrack = (artist: string, name: string) =>
 export const toSearch = (q: string) => `/search?q=${encodeURIComponent(q)}`;
 
 export const toPlaylist = (id: string) => `/playlists/${id}`;
+
+export const toGenre = (tag: string) => `/genre/${encodeURIComponent(tag)}`;

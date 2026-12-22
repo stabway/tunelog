@@ -12,8 +12,11 @@ export default function SearchBar() {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
-    runSearch(q, tab);
-    if (location.pathname !== "/search") navigate(toSearch(q));
+    // off the search page we must run the search ourselves; on /search the page
+    // reacts to the ?q= change and runs it — navigating always also keeps ?q=
+    // in sync when searching repeatedly
+    if (location.pathname !== "/search") runSearch(q, tab);
+    navigate(toSearch(q));
   };
 
   const changeTab = (t: SearchTab) => {

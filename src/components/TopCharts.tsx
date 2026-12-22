@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
-import { getTopArtists, getTopArtistsByCountry, getTopTracks, getTopTracksByCountry } from "../api/lastfm";
+import { getTopArtists, getTopArtistsByCountry, getTopTracks, getTopTracksByCountry, type Page } from "../api/lastfm";
 import { useSearchStore } from "../stores/searchStore";
 import type { Artist, Track } from "../types";
 import { ArtistCard, TrackRow } from "./Cards";
 
 const COUNTRIES = ["Ukraine", "United States", "United Kingdom", "Germany", "Poland", "France", "Japan", "Brazil"];
+const LIMIT = 20;
+type ChartTab = "artists" | "tracks";
 
 function sortByListenersDesc(artists: Artist[]) {
   return artists
     .slice()
     .sort((a, b) => Number(b.listeners ?? 0) - Number(a.listeners ?? 0));
+}
+
+function fetchCharts(mode: "global" | "country", country: string, tab: ChartTab, page: number): Promise<Page<Artist | Track>> {
+  return tab === "artists"
+    ? mode === "global" ? getTopArtists(page, LIMIT) : getTopArtistsByCountry(country, page, LIMIT)
+    : mode === "global" ? getTopTracks(page, LIMIT) : getTopTracksByCountry(country, page, LIMIT);
 }
 
 export default function TopCharts() {
@@ -20,32 +28,60 @@ export default function TopCharts() {
 
   const [artists, setArtists] = useState<Artist[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
+  const [page, setPage] = useState<Record<ChartTab, number>>({ artists: 0, tracks: 0 });
+  const [totalPages, setTotalPages] = useState<Record<ChartTab, number>>({ artists: 1, tracks: 1 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
-  const paramsKey = `${mode}|${country}|${chartTab}`;
-  const [prevKey, setPrevKey] = useState(paramsKey);
-  if (prevKey !== paramsKey) {
-    setPrevKey(paramsKey);
-    setLoading(true);
+  // switching global/country resets both tabs' accumulated pages
+  const filtersKey = `${mode}|${country}`;
+  const [prevFiltersKey, setPrevFiltersKey] = useState(filtersKey);
+  if (prevFiltersKey !== filtersKey) {
+    setPrevFiltersKey(filtersKey);
+    setArtists([]);
+    setTracks([]);
+    setPage({ artists: 0, tracks: 0 });
+    setTotalPages({ artists: 1, tracks: 1 });
     setError("");
+    setLoading(true);
   }
 
   useEffect(() => {
+    if (page[chartTab] > 0) return; // already loaded — keep accumulated results
     let cancelled = false;
-    const load = chartTab === "artists"
-      ? mode === "global" ? getTopArtists(20) : getTopArtistsByCountry(country, 20)
-      : mode === "global" ? getTopTracks(20) : getTopTracksByCountry(country, 20);
-    load
-      .then((data) => {
+    setLoading(true);
+    setError("");
+    fetchCharts(mode, country, chartTab, 1)
+      .then((r) => {
         if (cancelled) return;
-        if (chartTab === "artists") setArtists(sortByListenersDesc(data as Artist[]));
-        else setTracks(data as Track[]);
+        if (chartTab === "artists") setArtists(sortByListenersDesc(r.items as Artist[]));
+        else setTracks(r.items as Track[]);
+        setPage((s) => ({ ...s, [chartTab]: 1 }));
+        setTotalPages((s) => ({ ...s, [chartTab]: r.totalPages }));
       })
       .catch((e) => !cancelled && setError(e.message))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [mode, country, chartTab]);
+  }, [mode, country, chartTab, page]);
+
+  const loadMore = () => {
+    const next = page[chartTab] + 1;
+    if (loadingMore || page[chartTab] === 0 || next > totalPages[chartTab]) return;
+    let cancelled = false;
+    setLoadingMore(true);
+    setError("");
+    fetchCharts(mode, country, chartTab, next)
+      .then((r) => {
+        if (cancelled) return;
+        if (chartTab === "artists") setArtists((s) => sortByListenersDesc([...s, ...(r.items as Artist[])]));
+        else setTracks((s) => [...s, ...(r.items as Track[])]);
+        setPage((s) => ({ ...s, [chartTab]: next }));
+        setTotalPages((s) => ({ ...s, [chartTab]: r.totalPages }));
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setLoadingMore(false));
+  };
 
   return (
     <section>
@@ -80,6 +116,11 @@ export default function TopCharts() {
             <TrackRow key={t.name + i} track={t} rank={i + 1} />
           ))}
         </div>
+      )}
+      {!loading && !error && page[chartTab] > 0 && page[chartTab] < totalPages[chartTab] && (
+        <button className="mt-4 w-full rounded-lg border border-edge px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-fg disabled:opacity-50" onClick={loadMore} disabled={loadingMore}>
+          {loadingMore ? "Loading…" : "Load more"}
+        </button>
       )}
     </section>
   );

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { getAlbumInfo, getSimilarTracks, getTrackInfo } from "../api/lastfm";
 import { getLyrics } from "../api/lyrics";
 import { getPreview, type Preview } from "../api/preview";
-import { toArtist } from "../lib/nav";
+import { toAlbum, toArtist, toGenre } from "../lib/nav";
 import { useHistoryStore } from "../stores/historyStore";
 import { usePlayerStore } from "../stores/playerStore";
 import type { Track, TrackInfo } from "../types";
@@ -106,7 +106,9 @@ export default function TrackDetail() {
           <button className="album-artist" onClick={() => navigate(toArtist(artistName))}>{artistName}</button>
           {info.toptags?.tag && (
             <div className="tags">
-              {info.toptags.tag.map((t) => <span key={t.name} className="tag">{t.name}</span>)}
+              {info.toptags.tag.map((t) => (
+                <button key={t.name} className="tag" onClick={() => navigate(toGenre(t.name))}>{t.name}</button>
+              ))}
             </div>
           )}
           {(duration || info.listeners || info.playcount || albumName) && (
@@ -115,7 +117,13 @@ export default function TrackDetail() {
               {info.listeners && <>{Number(info.listeners).toLocaleString()} listeners</>}
               {info.listeners && info.playcount && " · "}
               {info.playcount && <>{Number(info.playcount).toLocaleString()} plays</>}
-              {albumName && <> · from the album “{albumName}”</>}
+              {albumName && (
+                <> · from the album{" "}
+                  <button className="link" onClick={() => navigate(toAlbum(artistName, albumName))}>
+                    “{albumName}”
+                  </button>
+                </>
+              )}
             </p>
           )}
         </div>

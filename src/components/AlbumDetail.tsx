@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAlbumInfo, getSimilarAlbums } from "../api/lastfm";
-import { toArtist } from "../lib/nav";
+import { toArtist, toGenre } from "../lib/nav";
 import { useHistoryStore } from "../stores/historyStore";
 import type { Album, AlbumInfo, Track } from "../types";
 import { AlbumCard, TrackRow } from "./Cards";
@@ -53,7 +53,7 @@ export default function AlbumDetail() {
         <SmartImage
           className="artist-img"
           src={info.image?.find((i) => i.size === "large")?.["#text"]}
-          artist={info.name}
+          artist={artistName}
           alt={info.name}
         />
         <div>
@@ -61,7 +61,9 @@ export default function AlbumDetail() {
           <button className="album-artist" onClick={() => navigate(toArtist(artistName))}>{artistName}</button>
           {info.tags?.tag && (
             <div className="tags">
-              {info.tags.tag.map((t) => <span key={t.name} className="tag">{t.name}</span>)}
+              {info.tags.tag.map((t) => (
+                <button key={t.name} className="tag" onClick={() => navigate(toGenre(t.name))}>{t.name}</button>
+              ))}
             </div>
           )}
           {info.listeners && info.playcount && (
