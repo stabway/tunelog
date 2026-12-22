@@ -9,7 +9,6 @@ import TrackDetail from "./components/TrackDetail";
 import TopCharts from "./components/TopCharts";
 import FavoritesPage from "./pages/FavoritesPage";
 import GenrePage from "./pages/GenrePage";
-import GenrePage from "./pages/GenrePage";
 import HistoryPage from "./pages/HistoryPage";
 import PlaylistPage from "./pages/PlaylistPage";
 import PlaylistsPage from "./pages/PlaylistsPage";
